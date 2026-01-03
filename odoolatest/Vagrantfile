@@ -1,0 +1,80 @@
+Vagrant.configure("2") do |config|
+
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.hostname = "odoo18"
+
+  # Port Forwarding (Access Odoo at http://localhost:8069)
+  config.vm.network "forwarded_port", guest: 8069, host: 8069, auto_correct: true
+
+  # VM Resources
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "Odoo-18-Server"
+    vb.memory = 4096
+    vb.cpus = 2
+  end
+
+  # Provision Script
+  config.vm.provision "shell", inline: <<-SHELL
+    echo "===== Updating System ====="
+    apt update && apt upgrade -y
+
+    echo "===== Installing Dependencies ====="
+    apt install -y git python3 python3-pip python3-dev build-essential \
+      wget python3-wheel libpq-dev libxslt1-dev libzip-dev libldap2-dev libsasl2-dev \
+      python3-setuptools nodejs npm
+
+    echo "===== Installing PostgreSQL ====="
+    apt install -y postgresql
+    sudo -u postgres createuser -s odoo || true
+
+    echo "===== Creating Odoo User ====="
+    useradd -m -d /opt/odoo -U -r -s /bin/bash odoo || true
+
+    echo "===== Downloading Odoo 18 ====="
+    cd /opt/odoo
+    sudo -u odoo git clone https://github.com/odoo/odoo.git --depth=1 --branch 18.0
+
+    echo "===== Installing Python Requirements ====="
+    pip3 install -r /opt/odoo/odoo/requirements.txt
+
+    echo "===== Creating Odoo Configuration ====="
+    cat <<EOF > /etc/odoo.conf
+[options]
+admin_passwd = admin
+db_host = False
+db_port = False
+db_user = odoo
+db_password = False
+addons_path = /opt/odoo/odoo/addons
+EOF
+
+    chown odoo:odoo /etc/odoo.conf
+    chmod 640 /etc/odoo.conf
+
+    echo "===== Creating Odoo Systemd Service ====="
+    cat <<EOF > /etc/systemd/system/odoo.service
+[Unit]
+Description=Odoo 18
+Requires=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+User=odoo
+Group=odoo
+ExecStart=/usr/bin/python3 /opt/odoo/odoo/odoo-bin -c /etc/odoo.conf
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    echo "===== Starting Odoo ====="
+    systemctl daemon-reload
+    systemctl enable odoo
+    systemctl start odoo
+
+    echo "===== Odoo Installation Completed ====="
+    echo "Access Odoo at: http://localhost:8069"
+  SHELL
+
+end
+

@@ -1,0 +1,27 @@
+Vagrant.configure("2") do |config|
+
+  # ---- VM Details ----
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.hostname = "ubuntu22-pxe-server"
+
+  # ---- Networking ----
+  # NAT → For internet inside VM (default in VirtualBox)
+  # Host-only → Static IP for local access from laptop
+  config.vm.network "private_network", ip: "192.168.56.10"
+
+  # ---- Provider Settings ----
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "Ubuntu-22.04-Static"
+    vb.memory = "2048"
+    vb.cpus = 2
+  end
+
+  # ---- Provisioning (Update & Upgrade Automatically) ----
+  config.vm.provision "shell", inline: <<-SHELL
+    sudo apt-get update -y
+    sudo apt-get upgrade -y
+    sudo apt-get install -y net-tools curl vim
+  SHELL
+
+end
+

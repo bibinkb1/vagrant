@@ -1,0 +1,34 @@
+Vagrant.configure("2") do |config|
+
+  # CentOS Stream 9 official box
+  config.vm.box = "centos/stream9"
+
+  # VM name
+  config.vm.hostname = "centos9-ldap"
+
+  # --- ADD THIS LINE FOR DISK SIZE ---
+  config.vm.disk :disk, size: "30GB", primary: true
+
+  # Network (Host-Only)
+  config.vm.network "private_network", ip: "192.168.56.30"
+
+  # Provider settings
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "CentOS9-ldap"
+    # IMPORTANT: GitLab requires 4GB+ RAM. I recommend increasing this:
+    vb.memory = "4096" 
+    vb.cpus = 2
+  end
+
+  # Disable synced folder
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  # Provisioning
+  config.vm.provision "shell", inline: <<-SHELL
+    sudo dnf update -y
+    sudo dnf install -y epel-release
+    sudo dnf install -y vim git curl wget net-tools python3
+    sudo systemctl disable firewalld
+    sudo systemctl stop firewalld
+  SHELL
+end

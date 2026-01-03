@@ -1,0 +1,65 @@
+# Vagrantfile: OpenLDAP + phpLDAPadmin on Ubuntu 25.04 (DHCP IPv4)
+Vagrant.configure("2") do |config|
+  # Ubuntu 25.04 base box (if not available, Ubuntu 24.04 'lunar64' works fine)
+  config.vm.box = "ubuntu/lunar64"
+
+  config.vm.hostname = "ldap-server"
+
+  # Enable DHCP (assigns dynamic IPv4 address)
+  config.vm.network "private_network", type: "dhcp"
+
+  # VM resources
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "ldap-dhcp-server"
+    vb.memory = "2048"
+    vb.cpus = 2
+  end
+
+  config.vm.provision "shell", inline: <<-SHELL
+    echo "Updating system packages..."
+    apt-get update -y
+
+    echo "Installing OpenLDAP and utilities..."
+    DEBIAN_FRONTEND=noninteractive apt-get install -y slapd ldap-utils
+
+    echo "Configuring LDAP domain..."
+    SLAPD_PASSWORD="admin123"
+    SLAPD_DOMAIN="bibinkb.in"
+    SLAPD_ORG="Bibin Labs"
+
+    echo "slapd slapd/internal/generated_adminpw password $SLAPD_PASSWORD" | debconf-set-selections
+    echo "slapd slapd/internal/adminpw password $SLAPD_PASSWORD" | debconf-set-selections
+    echo "slapd slapd/password2 password $SLAPD_PASSWORD" | debconf-set-selections
+    echo "slapd slapd/password1 password $SLAPD_PASSWORD" | debconf-set-selections
+    echo "slapd slapd/domain string $SLAPD_DOMAIN" | debconf-set-selections
+    echo "slapd shared/organization string $SLAPD_ORG" | debconf-set-selections
+    echo "slapd slapd/backend string MDB" | debconf-set-selections
+    echo "slapd slapd/purge_database boolean true" | debconf-set-selections
+    echo "slapd slapd/move_old_database boolean true" | debconf-set-selections
+
+    dpkg-reconfigure -f noninteractive slapd
+
+    echo "Installing phpLDAPadmin and Apache..."
+    apt-get install -y apache2 phpldapadmin
+
+    echo "Configuring phpLDAPadmin..."
+    PHPLDAPCONF="/etc/phpldapadmin/config.php"
+    sed -i "s/'localhost'/'127.0.0.1'/g" $PHPLDAPCONF
+    sed -i "s/dc=example,dc=com/dc=bibinkb,dc=in/g" $PHPLDAPCONF
+    sed -i "s#// \\$servers->setValue('login','bind_id'.*#\\$servers->setValue('login','bind_id','cn=admin,dc=bibinkb,dc=in');#g" $PHPLDAPCONF
+    sed -i "s#Require local#Require all granted#g" /etc/apache2/conf-enabled/phpldapadmin.conf
+
+    systemctl restart apache2 slapd
+    systemctl enable apache2 slapd
+
+    echo "Fetching DHCP IP..."
+    DHCP_IP=$(hostname -I | awk '{print $2}')
+    echo "------------------------------------------------------"
+    echo "✅ OpenLDAP + phpLDAPadmin setup complete!"
+    echo "Access URL: http://$DHCP_IP/phpldapadmin"
+    echo "Login DN: cn=admin,dc=bibinkb,dc=in"
+    echo "Password: admin123"
+    echo "------------------------------------------------------"
+  SHELL
+end
+

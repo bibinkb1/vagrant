@@ -1,0 +1,22 @@
+Vagrant.configure("2") do |config|
+  # Use a standard Ubuntu box (Server version)
+  config.vm.box = "ubuntu/jammy64"
+
+  # 1. Enable the GUI window
+  config.vm.provider "virtualbox" do |vb|
+    vb.gui = true
+    vb.memory = "4096" # GUI requires at least 4GB for smooth performance
+    vb.cpus = 2
+  end
+
+  # 2. Install the Desktop GUI via shell provisioning
+  config.vm.provision "shell", inline: <<-SHELL
+    export DEBIAN_FRONTEND=noninteractive
+    sudo apt-get update
+    # Install the minimal desktop to save time/space, or 'ubuntu-desktop' for the full suite
+    sudo apt-get install -y ubuntu-desktop-minimal
+    
+    # Optional: Install VirtualBox Guest Additions for better resolution/mouse support
+    sudo apt-get install -y virtualbox-guest-x11
+  SHELL
+end
